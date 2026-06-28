@@ -54,8 +54,21 @@
             cursor: pointer;
             font-family: 'Cairo', sans-serif;
             box-shadow: 0 10px 25px rgba(183, 110, 121, 0.4);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            transition: all 0.3s ease;
+        }
+
+        /* تأثير النبض سيعمل فقط عندما يكون الزر جاهزاً */
+        .start-btn.ready {
             animation: pulseBtn 2s infinite;
+            cursor: pointer;
+            opacity: 1;
+        }
+
+        .start-btn.loading {
+            cursor: not-allowed;
+            opacity: 0.7;
+            background: #999;
+            box-shadow: none;
         }
 
         @keyframes pulseBtn {
@@ -106,7 +119,7 @@
             font-weight: 600;
         }
 
-        /* Sparkle Effect for "سارتي" */
+        /* Sparkle Effect */
         .sparkle-text {
             position: relative;
             display: inline-block;
@@ -140,14 +153,16 @@
             to { transform: translateY(100vh) rotate(360deg); }
         }
 
-        /* Hide YouTube Iframe Smartly */
-        #youtube-player {
-            position: absolute;
-            top: -9999px;
-            left: -9999px;
-            width: 1px;
-            height: 1px;
-            opacity: 0;
+        /* حاوية اليوتيوب الشفافة لتجنب حظر المتصفحات */
+        #youtube-container {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            width: 200px;
+            height: 200px;
+            opacity: 0.01; /* شفاف جداً لدرجة لا تُرى ولكنه موجود تقنياً */
+            pointer-events: none;
+            z-index: 1;
         }
 
         /* Responsive */
@@ -155,6 +170,7 @@
             h1 { font-size: 1.8rem; }
             p { font-size: 1.1rem; }
             #main-content { padding: 30px 20px; }
+            .start-btn { font-size: 1.2rem; padding: 12px 30px; }
         }
     </style>
 </head>
@@ -162,7 +178,9 @@
 
     <!-- Start Button Screen -->
     <div id="start-screen">
-        <button class="start-btn" onclick="startExperience()">اضغطي هنا لتبدأ الحكاية يا سارتي ✨</button>
+        <button id="main-btn" class="start-btn loading" onclick="startExperience()" disabled>
+            جاري تجهيز المفاجأة... ⏳
+        </button>
     </div>
 
     <!-- Main Card -->
@@ -172,39 +190,57 @@
         <p>أنتِ لا تصنعين الأسنان فقط، بل تزرعين الفرح في كل من يراكِ. أحبكِ جداً، وإلى مزيد من التألق يا دكتورتي المستقبلية.</p>
     </div>
 
-    <!-- Hidden YouTube Audio -->
-    <div id="youtube-player"></div>
+    <!-- YouTube Container -->
+    <div id="youtube-container">
+        <div id="youtube-player"></div>
+    </div>
 
     <script>
-        // Load YouTube API
+        var player;
+        var isPlayerReady = false;
+
+        // تحميل API اليوتيوب
         var tag = document.createElement('script');
         tag.src = "https://www.youtube.com/iframe_api";
         var firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
-        var player;
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
-                height: '100', // قيم وهمية ليعمل المشغل
-                width: '100',
-                videoId: 'gqeGhBOIfRs', // ID الخاص بالمقطع
+                height: '200',
+                width: '200',
+                videoId: 'gqeGhBOIfRs',
                 playerVars: {
                     'autoplay': 0,
                     'controls': 0,
+                    'playsinline': 1, // هذه الخاصية مهمة جداً لعمل الصوت في الهواتف
                     'loop': 1,
                     'playlist': 'gqeGhBOIfRs'
+                },
+                events: {
+                    'onReady': onPlayerReady
                 }
             });
         }
 
-        // Start Experience
-        function startExperience() {
-            // Play Audio
-            if(player && player.playVideo) {
-                player.playVideo();
-            }
+        // هذه الدالة تتأكد أن اليوتيوب أصبح جاهزاً للعمل قبل السماح بالضغط على الزر
+        function onPlayerReady(event) {
+            isPlayerReady = true;
+            const btn = document.getElementById('main-btn');
+            btn.disabled = false;
+            btn.classList.remove('loading');
+            btn.classList.add('ready');
+            btn.innerHTML = 'اضغطي هنا لتبدأ الحكاية يا سارتي ✨';
+        }
 
-            // Hide start screen and show card
+        // دالة بدء التجربة
+        function startExperience() {
+            if (!isPlayerReady) return; // منع التشغيل إذا لم تكن الموسيقى جاهزة
+
+            // تشغيل الموسيقى
+            player.playVideo();
+
+            // إخفاء شاشة البداية وإظهار البطاقة
             const startScreen = document.getElementById('start-screen');
             startScreen.style.opacity = '0';
             setTimeout(() => {
@@ -212,7 +248,7 @@
                 document.getElementById('main-content').classList.add('show');
             }, 1000);
 
-            // Start animations
+            // بدء حركة الجزيئات
             createParticles();
         }
 
@@ -223,27 +259,23 @@
                 const particle = document.createElement('div');
                 particle.classList.add('particle');
                 
-                // Randomly select symbol
                 particle.innerText = symbols[Math.floor(Math.random() * symbols.length)];
                 
-                // Random styling
-                const size = Math.random() * 20 + 15; // 15px to 35px
+                const size = Math.random() * 20 + 15;
                 particle.style.fontSize = `${size}px`;
                 particle.style.left = `${Math.random() * 100}vw`;
                 particle.style.top = `-50px`;
                 particle.style.opacity = Math.random() * 0.5 + 0.5;
                 
-                // Random animation duration (falling speed)
-                const duration = Math.random() * 5 + 5; // 5s to 10s
+                const duration = Math.random() * 5 + 5;
                 particle.style.animationDuration = `${duration}s`;
 
                 document.body.appendChild(particle);
 
-                // Remove after animation
                 setTimeout(() => {
                     particle.remove();
                 }, duration * 1000);
-            }, 300); // New particle every 300ms
+            }, 300);
         }
 
         // Parallax Effect
